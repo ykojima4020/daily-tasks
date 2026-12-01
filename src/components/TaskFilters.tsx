@@ -5,6 +5,7 @@ import type { TaskPriority, TaskQuery } from '../lib/tasks';
 interface TaskFiltersProps {
   query: TaskQuery;
   assignees: string[];
+  tags: string[];
   onChange: (query: TaskQuery) => void;
   onClear: () => void;
 }
@@ -13,7 +14,7 @@ function toggleSelection<T extends string>(values: T[], value: T): T[] {
   return values.includes(value) ? values.filter(item => item !== value) : [...values, value];
 }
 
-export function TaskFilters({ query, assignees, onChange, onClear }: TaskFiltersProps) {
+export function TaskFilters({ query, assignees, tags, onChange, onClear }: TaskFiltersProps) {
   const searchRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -48,6 +49,15 @@ export function TaskFilters({ query, assignees, onChange, onClear }: TaskFilters
             {PRIORITY_LABELS[priority]}
           </label>
         ))}</div>
+      </fieldset>
+      <fieldset className="filter-fieldset"><legend>タグ（複数選択可・いずれかに一致）</legend>
+        <div className="filter-choices">{tags.map(tag => (
+          <label key={tag}>
+            <input type="checkbox" aria-label={`タグ：${tag}`} checked={query.tags?.includes(tag) ?? false}
+              onChange={() => onChange({ ...query, tags: toggleSelection(query.tags ?? [], tag) })} />
+            {tag}
+          </label>
+        ))}{!tags.length && <span>タグはまだありません</span>}</div>
       </fieldset>
       <button type="button" className="button-secondary" onClick={onClear}>条件をクリア</button>
     </section>

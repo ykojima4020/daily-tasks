@@ -14,10 +14,10 @@ const filters: { value: TaskFilter; label: string }[] = [
 ];
 
 export default function App() {
-  const { tasks, error, writable, add, edit, changeStatus, toggle, remove, filter, setFilter, addingStatus, setAddingStatus, query, setQuery, visibleTasks, assigneeOptions, clearConditions } = useTaskBoard();
+  const { tasks, error, writable, add, edit, changeStatus, toggle, remove, filter, setFilter, addingStatus, setAddingStatus, query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions } = useTaskBoard();
   const completedCount = tasks.filter(task => task.status === 'completed').length;
   const progress = tasks.length ? Math.round(completedCount / tasks.length * 100) : 0;
-  const filtering = filter !== 'all' || Boolean(query.search.trim() || query.assignees.length || query.priorities.length);
+  const filtering = filter !== 'all' || Boolean(query.search.trim() || query.assignees.length || query.priorities.length || query.tags?.length);
 
   function startAdding(status: TaskStatus): void {
     setAddingStatus(status);
@@ -47,7 +47,7 @@ export default function App() {
       <main>
         <h2 className="sr-only">ステータス別のタスクボード</h2>
         {error && <p className="error-message" role="alert">{error}</p>}
-        <TaskFilters query={query} onChange={setQuery} assignees={assigneeOptions} onClear={clearConditions} />
+        <TaskFilters query={query} onChange={setQuery} assignees={assigneeOptions} tags={tagOptions} onClear={clearConditions} />
         <p className="search-result" role="status">{visibleTasks.length}件を表示 / 全{tasks.length}件</p>
         <div className="task-board">
           {TASK_STATUSES.map(status => (

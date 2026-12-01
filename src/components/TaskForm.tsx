@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { TagBadge } from './TagBadge';
 import type { FormEvent } from 'react';
 import { DEFAULT_DETAILS, isPriority, MAX_TITLE_LENGTH, normalizeDetails, PRIORITY_LABELS } from '../lib/tasks';
 import type { TaskDetails } from '../lib/tasks';
@@ -15,7 +16,8 @@ interface TaskFormProps {
 
 export function TaskForm({ onSubmit, initialTitle = '', initialDetails = DEFAULT_DETAILS, purpose = 'add', autoFocusField = 'title', onCancel, disabled = false }: TaskFormProps) {
   const [title, setTitle] = useState<string>(initialTitle);
-  const [details, setDetails] = useState<TaskDetails>({ description: initialDetails.description ?? '', assignee: initialDetails.assignee, priority: initialDetails.priority, dueDate: initialDetails.dueDate });
+  const [details, setDetails] = useState<TaskDetails>({ tags: initialDetails.tags ?? [], description: initialDetails.description ?? '', assignee: initialDetails.assignee, priority: initialDetails.priority, dueDate: initialDetails.dueDate });
+  const [tagName, setTagName] = useState<string>('');
   const [error, setError] = useState<string>('');
   const id = useId();
   const editing = purpose === 'edit';
@@ -24,11 +26,12 @@ export function TaskForm({ onSubmit, initialTitle = '', initialDetails = DEFAULT
     event.preventDefault();
     if (!title.trim()) return;
     try {
-      const normalized = normalizeDetails(details);
+      const normalized = normalizeDetails({ ...details, tags: [...(details.tags ?? []), ...(tagName.trim() ? [tagName] : [])] });
       setError('');
       const saved = onSubmit(title.trim(), normalized);
       if (saved && !editing) {
         setTitle('');
+        setTagName('');
         setDetails({ ...DEFAULT_DETAILS });
       }
     } catch (cause) {
@@ -56,6 +59,20 @@ export function TaskForm({ onSubmit, initialTitle = '', initialDetails = DEFAULT
       <label htmlFor={`${id}-due`}>期限（任意）</label>
       <input id={`${id}-due`} type="date" min="0001-01-01" max="9999-12-31" value={details.dueDate}
         onChange={event => setDetails({ ...details, dueDate: event.target.value })} disabled={disabled} />
+      <label htmlFor={`${id}-tag`}>タグ名（任意）</label>
+      <div className="tag-input-row">
+        <input id={`${id}-tag`} value={tagName} disabled={disabled} placeholder="例：仕事、買い物"
+          onChange={event => setTagName(event.target.value)} />
+        <button type="button" className="button-secondary" disabled={disabled || !tagName.trim()} onClick={() => {
+          setDetails({ ...details, tags: [...new Set([...(details.tags ?? []), tagName.trim()])] });
+          setTagName('');
+        }}>タグを追加</button>
+      </div>
+      <p className="tag-hint">名前を入力して追加すると、複数設定できます。入力中のタグも保存されます。</p>
+      <ul className="tag-list" aria-label="設定したタグ">{(details.tags ?? []).map(tag => (
+        <li key={tag}><TagBadge name={tag} /><button type="button" disabled={disabled} aria-label={`タグ「${tag}」を取り外す`}
+          onClick={() => setDetails({ ...details, tags: details.tags?.filter(value => value !== tag) })}>×</button></li>
+      ))}</ul>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
         {onCancel && <button type="button" className="button-secondary" onClick={onCancel}>キャンセル</button>}

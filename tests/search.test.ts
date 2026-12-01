@@ -12,7 +12,7 @@ test('説明を追加・編集・保存できる', () => {
 
 test('v3データは既存の詳細を保持して説明を空文字に補完する', () => {
   const legacy = { id: 'old', title: '既存', status: 'on_hold', assignee: '佐藤', priority: 'low', dueDate: '2026-12-01', createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-02T00:00:00Z' };
-  expect(parseTasks(JSON.stringify({ version: 3, tasks: [legacy] }))).toEqual([{ ...legacy, description: '' }]);
+  expect(parseTasks(JSON.stringify({ version: 3, tasks: [legacy] }))).toEqual([{ ...legacy, description: '', tags: [] }]);
 });
 
 test('v4の説明は型と長さを検証し、未知のバージョンは拒否する', () => {
@@ -21,7 +21,7 @@ test('v4の説明は型と長さを検証し、未知のバージョンは拒否
     expect(() => parseTasks(JSON.stringify({ version: 4, tasks: [{ ...task, description }] }))).toThrow();
   }
   expect(() => createTask('長すぎる説明', 'not_started', { assignee: '', priority: 'medium', dueDate: '', description: 'a'.repeat(2001) })).toThrow();
-  expect(() => parseTasks(JSON.stringify({ version: 5, tasks: [] }))).toThrow();
+  expect(() => parseTasks(JSON.stringify({ version: 6, tasks: [] }))).toThrow();
 });
 
 

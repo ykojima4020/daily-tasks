@@ -132,3 +132,16 @@ textarea:focus-visible { outline: 2px solid #4b4b48; outline-offset: 4px; }
 .search-result { font-size: 12px; color: #676760; margin: 12px 0 20px; }
 .task-description { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; color: #60605a; margin: 12px 0 0; }
 @media (max-width: 700px) { .board-controls { flex-direction: column; gap: 18px; } .search-control, .filter-fieldset { flex: none; width: 100%; } }
+
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 10px 0 0; }
+.tag-list li { display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.tag-badge { border-radius: 5px; padding: 3px 7px; font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+.tag-color-0 { color: #245781; background: #e5f0fc; }
+.tag-color-1 { color: #32643b; background: #e6f3e7; }
+.tag-color-2 { color: #754397; background: #f1e8fa; }
+.tag-color-3 { color: #86501e; background: #fff0d9; }
+.tag-color-4 { color: #943c5c; background: #fce7ee; }
+.tag-list button { background: transparent; border: 0; padding: 5px 8px; color: #55554f; }
+.tag-input-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.tag-input-row input { flex: 1 1 120px; }
+.tag-hint { margin: 0; font-size: 12px; color: #62625c; }
