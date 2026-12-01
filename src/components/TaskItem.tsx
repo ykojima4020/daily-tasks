@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isTaskStatus, PRIORITY_LABELS, STATUS_LABELS, TASK_STATUSES } from '../lib/tasks';
 import type { Task, TaskStatus, TaskDetails } from '../lib/tasks';
+import { TagBadge } from './TagBadge';
 import { TaskForm } from './TaskForm';
 
 interface TaskItemProps {
@@ -53,6 +54,9 @@ export function TaskItem({ task, disabled, onEdit, onStatusChange, onToggle, onD
             <span className="task-title">{task.title}</span>
           </label>
           {task.description && <p className="task-description">{task.description}</p>}
+          {task.tags.length > 0 && <ul className="tag-list" aria-label={`「${task.title}」のタグ`}>
+            {task.tags.map(tag => <li key={tag}><TagBadge name={tag} /></li>)}
+          </ul>}
           <p className="task-date">{new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric' }).format(new Date(task.createdAt))}に追加</p>
           <div className="task-metadata">
             <button ref={assigneeButton} type="button" className="assignee-edit" disabled={disabled}

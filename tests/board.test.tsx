@@ -17,6 +17,67 @@ function seed(): void {
 
 function column(name: string): HTMLElement { return screen.getByRole('region', { name }); }
 
+test('タグが破損したv5は保存を停止し、元データを上書きしない', () => {
+  const raw = JSON.stringify({ version: 5, tasks: [{ ...createTask('保護対象'), tags: [1] }] });
+  localStorage.setItem(STORAGE_KEY, raw);
+  const save = vi.spyOn(Storage.prototype, 'setItem');
+  render(<App />);
+  expect(screen.getByRole('alert')).toHaveTextContent('元のデータを保護');
+  expect(screen.getByRole('button', { name: /新規タスク/ })).toBeDisabled();
+  expect(save).not.toHaveBeenCalled();
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
+});
+
+test('複数タグの追加・検索との併用・編集解除・再読み込み', async () => {
+  const user = userEvent.setup();
+  const view = render(<App />);
+  await user.click(screen.getByRole('button', { name: /新規タスク/ }));
+  await user.type(screen.getByLabelText('新しいタスク名'), 'タグ付き資料');
+  await user.type(screen.getByLabelText('タグ名（任意）'), '仕事');
+  await user.click(screen.getByRole('button', { name: 'タグを追加' }));
+  await user.type(screen.getByLabelText('タグ名（任意）'), '重要');
+  await user.click(screen.getByRole('button', { name: '＋ 追加' }));
+  expect(within(screen.getByRole('list', { name: '「タグ付き資料」のタグ' })).getByText('重要')).toBeInTheDocument();
+  const before = localStorage.getItem(STORAGE_KEY);
+  await user.click(screen.getByRole('checkbox', { name: 'タグ：仕事' }));
+  await user.type(screen.getByRole('searchbox'), '不存在');
+  expect(screen.getByRole('status')).toHaveTextContent('0件を表示');
+  await user.click(screen.getByRole('button', { name: '検索語をクリア' }));
+  expect(screen.getByRole('checkbox', { name: 'タグ：仕事' })).toBeChecked();
+  expect(screen.getByText('タグ付き資料')).toBeInTheDocument();
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(before);
+  await user.click(screen.getByLabelText('「タグ付き資料」の操作'));
+  await user.click(screen.getByRole('button', { name: '「タグ付き資料」を編集' }));
+  await user.click(screen.getByRole('button', { name: 'タグ「仕事」を取り外す' }));
+  await user.click(screen.getByRole('button', { name: '保存' }));
+  expect(screen.queryByText('タグ付き資料')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '条件をクリア' }));
+  view.unmount();
+  render(<App />);
+  const tags = screen.getByRole('list', { name: '「タグ付き資料」のタグ' });
+  expect(within(tags).queryByText('仕事')).not.toBeInTheDocument();
+  expect(within(tags).getByText('重要')).toBeInTheDocument();
+});
+
+test('タグの変更はキャンセルと保存失敗で元データを維持する', async () => {
+  const task = createTask('保持', 'on_hold', { assignee: '', priority: 'medium', dueDate: '', tags: ['元タグ'] });
+  localStorage.setItem(STORAGE_KEY, serializeTasks([task]));
+  const user = userEvent.setup();
+  render(<App />);
+  const before = localStorage.getItem(STORAGE_KEY);
+  await user.click(screen.getByRole('button', { name: '「保持」の担当者を編集' }));
+  await user.click(screen.getByRole('button', { name: 'タグ「元タグ」を取り外す' }));
+  await user.click(screen.getByRole('button', { name: 'キャンセル' }));
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(before);
+  await user.click(screen.getByRole('button', { name: '「保持」の担当者を編集' }));
+  await user.type(screen.getByLabelText('タグ名（任意）'), '未保存');
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+  await user.click(screen.getByRole('button', { name: '保存' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('保存できません');
+  expect(screen.getByLabelText('タグ名（任意）')).toHaveValue('未保存');
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(before);
+});
+
 test('検索語だけをクリアし、他の条件・保存データ・進捗を保持して検索欄へ戻る', async () => {
   seed();
   const before = localStorage.getItem(STORAGE_KEY);

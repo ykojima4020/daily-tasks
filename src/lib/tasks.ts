@@ -15,18 +15,26 @@ export function isTaskStatus(value: unknown): value is TaskStatus {
 export const PRIORITY_LABELS = { high: '高', medium: '中', low: '低' } as const;
 export type TaskPriority = keyof typeof PRIORITY_LABELS;
 export interface TaskDetails {
+  tags?: string[];
   description?: string;
   assignee: string;
   priority: TaskPriority;
   dueDate: string;
 }
-export const DEFAULT_DETAILS: Readonly<TaskDetails> = { assignee: '', priority: 'medium', dueDate: '', description: '' };
+export const DEFAULT_DETAILS: Readonly<TaskDetails> = { assignee: '', priority: 'medium', dueDate: '', description: '', tags: [] };
 
 export function isPriority(value: unknown): value is TaskPriority {
   return value === 'high' || value === 'medium' || value === 'low';
 }
 
-export function normalizeDetails(value: unknown): TaskDetails & { description: string } {
+export function normalizeTags(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every((tag: unknown) => typeof tag === 'string' && tag.trim().length > 0)) {
+    throw new Error('タグには空白以外の名前を入力してください。');
+  }
+  return [...new Set((value as string[]).map(tag => tag.trim()))];
+}
+
+export function normalizeDetails(value: unknown): TaskDetails & { description: string; tags: string[] } {
   if (typeof value !== 'object' || value === null) throw new Error('タスクの詳細が正しくありません。');
   const details = value as Record<string, unknown>;
   if (typeof details.assignee !== 'string' || details.assignee.trim().length > 100) {
@@ -41,10 +49,11 @@ export function normalizeDetails(value: unknown): TaskDetails & { description: s
   ))) throw new Error('期限は有効な日付で入力してください。');
   const description = details.description ?? '';
   if (typeof description !== 'string' || description.length > 2000) throw new Error('説明は2,000文字以内で入力してください。');
-  return { description, assignee: details.assignee.trim(), priority: details.priority, dueDate: details.dueDate };
+  return { description, tags: normalizeTags(details.tags === undefined ? [] : details.tags), assignee: details.assignee.trim(), priority: details.priority, dueDate: details.dueDate };
 }
 
 export interface Task extends TaskDetails {
+  tags: string[];
   description: string;
   id: string;
   title: string;
@@ -53,7 +62,7 @@ export interface Task extends TaskDetails {
   updatedAt: string;
 }
 
-// 旧データを同じキーから読み込み、次の正常な保存時にv4形式へ移行する。
+// 旧データを同じキーから読み込み、次の正常な保存時にv5形式へ移行する。
 export const STORAGE_KEY = 'daily-tasks:v1';
 export const MAX_TITLE_LENGTH = 200;
 
@@ -105,7 +114,7 @@ function hasTaskFields(value: unknown): value is Pick<Task, 'id' | 'title' | 'cr
     && typeof task.updatedAt === 'string' && Number.isFinite(Date.parse(task.updatedAt));
 }
 
-function parseTask(value: unknown, version: 1 | 2 | 3 | 4): Task {
+function parseTask(value: unknown, version: 1 | 2 | 3 | 4 | 5): Task {
   if (hasTaskFields(value)) {
     let status: TaskStatus | undefined;
     if (version === 1 && 'completed' in value && typeof value.completed === 'boolean') {
@@ -113,11 +122,13 @@ function parseTask(value: unknown, version: 1 | 2 | 3 | 4): Task {
     } else if (version !== 1 && 'status' in value && isTaskStatus(value.status)) {
       status = value.status;
     }
-    if (version === 4 && (!('description' in value) || typeof value.description !== 'string')) {
+    if (version >= 4 && (!('description' in value) || typeof value.description !== 'string')) {
       throw new Error('保存データの説明が正しくありません。');
     }
+    if (version === 5 && !('tags' in value)) throw new Error('保存データのタグが正しくありません。');
+    if (version === 5 && 'tags' in value) normalizeTags(value.tags);
     if (status !== undefined) {
-      return { ...normalizeDetails(version >= 3 ? { ...value, description: version === 4 && 'description' in value ? value.description : '' } : DEFAULT_DETAILS), id: value.id, title: value.title, status, createdAt: value.createdAt, updatedAt: value.updatedAt };
+      return { ...normalizeDetails(version >= 3 ? { ...value, description: version >= 4 && 'description' in value ? value.description : '', tags: version === 5 && 'tags' in value ? value.tags : [] } : DEFAULT_DETAILS), id: value.id, title: value.title, status, createdAt: value.createdAt, updatedAt: value.updatedAt };
     }
   }
   throw new Error('保存データの形式が正しくありません。');
@@ -126,7 +137,7 @@ function parseTask(value: unknown, version: 1 | 2 | 3 | 4): Task {
 export function parseTasks(raw: string): Task[] {
   const data: unknown = JSON.parse(raw);
   if (typeof data !== 'object' || data === null || !('version' in data)
-    || (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4)
+    || (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5)
     || !('tasks' in data) || !Array.isArray(data.tasks)) {
     throw new Error('保存データの形式が正しくありません。');
   }
@@ -139,11 +150,12 @@ export function parseTasks(raw: string): Task[] {
 }
 
 export function serializeTasks(tasks: Task[]): string {
-  return JSON.stringify({ version: 4, tasks });
+  return JSON.stringify({ version: 5, tasks });
 }
 
 
 export interface TaskQuery {
+  tags?: string[];
   search: string;
   assignees: string[];
   priorities: TaskPriority[];
@@ -154,5 +166,6 @@ export function matchesTaskQuery(task: Task, query: TaskQuery): boolean {
   const search = normalize(query.search.trim());
   return (!search || normalize(task.title).includes(search) || normalize(task.description).includes(search))
     && (!query.assignees.length || query.assignees.includes(task.assignee))
-    && (!query.priorities.length || query.priorities.includes(task.priority));
+    && (!query.priorities.length || query.priorities.includes(task.priority))
+    && (!query.tags?.length || query.tags.some(tag => task.tags.includes(tag)));
 }

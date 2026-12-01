@@ -14,7 +14,7 @@ function loadTasks(): InitialState {
 }
 
 export function useTaskBoard() {
-  const [query, setQuery] = useState<TaskQuery>({ search: '', assignees: [], priorities: [] });
+  const [query, setQuery] = useState<TaskQuery>({ search: '', assignees: [], priorities: [], tags: [] });
   const [filter, setFilter] = useState<TaskFilter>('all');
   const [addingStatus, setAddingStatus] = useState<TaskStatus | null>(null);
   const [initial] = useState<InitialState>(loadTasks);
@@ -40,13 +40,14 @@ export function useTaskBoard() {
 
   const visibleTasks = tasks.filter(task => matchesTaskFilter(task, filter) && matchesTaskQuery(task, query));
   const assigneeOptions = [...new Set(['', ...tasks.map(task => task.assignee), ...query.assignees])].sort((a, b) => a.localeCompare(b, 'ja'));
+  const tagOptions = [...new Set([...tasks.flatMap(task => task.tags), ...(query.tags ?? [])])].sort((a, b) => a.localeCompare(b, 'ja'));
   function clearConditions(): void {
-    setQuery({ search: '', assignees: [], priorities: [] });
+    setQuery({ search: '', assignees: [], priorities: [], tags: [] });
     setFilter('all');
   }
 
   return {
-    query, setQuery, visibleTasks, assigneeOptions, clearConditions,
+    query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions,
     tasks, error, filter, setFilter, addingStatus, setAddingStatus, writable: initial.writable,
     add: (title: string, status: TaskStatus = 'not_started', details?: TaskDetails): boolean => commit(currentTasks => [createTask(title, status, details), ...currentTasks]),
     edit: (id: string, title: string, details?: TaskDetails): boolean => commit(currentTasks => editTask(currentTasks, id, title, details)),
