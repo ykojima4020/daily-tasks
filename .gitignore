@@ -1,0 +1,20 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+
+.playwright-mcp/
+
+# 環境変数・ローカル認証情報
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.key
+
+# 実行ログ・テスト出力
+*.log
+coverage/
+playwright-report/
+test-results/

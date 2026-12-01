@@ -1,0 +1,67 @@
+import { TaskFilters } from './components/TaskFilters';
+import { TaskColumn } from './components/TaskColumn';
+import { useTaskBoard } from './hooks/useTaskBoard';
+import { matchesTaskFilter, TASK_STATUSES } from './lib/tasks';
+import type { TaskFilter, TaskStatus } from './lib/tasks';
+
+const filters: { value: TaskFilter; label: string }[] = [
+  { value: 'all', label: 'すべて' },
+  { value: 'active', label: '未完了' },
+  { value: 'not_started', label: '未着手' },
+  { value: 'in_progress', label: '進行中' },
+  { value: 'on_hold', label: '保留' },
+  { value: 'completed', label: '完了済み' },
+];
+
+export default function App() {
+  const { tasks, error, writable, add, edit, changeStatus, toggle, remove, filter, setFilter, addingStatus, setAddingStatus, query, setQuery, visibleTasks, assigneeOptions, clearConditions } = useTaskBoard();
+  const completedCount = tasks.filter(task => task.status === 'completed').length;
+  const progress = tasks.length ? Math.round(completedCount / tasks.length * 100) : 0;
+  const filtering = filter !== 'all' || Boolean(query.search.trim() || query.assignees.length || query.priorities.length);
+
+  function startAdding(status: TaskStatus): void {
+    setAddingStatus(status);
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="board-header">
+        <div className="board-title"><h1>TaskBoard</h1><span className="total-count">{tasks.length}件のタスク</span></div>
+        <div className="header-actions">
+          <details className="filter-menu">
+            <summary>絞り込み{filter !== 'all' && ' •'}</summary>
+            <div className="filter-options" role="group" aria-label="タスクの表示切り替え">
+              {filters.map(item => (
+                <button type="button" key={item.value} onClick={() => setFilter(item.value)} aria-pressed={filter === item.value}>
+                  {item.label}<span>{tasks.filter(task => matchesTaskFilter(task, item.value)).length}</span>
+                </button>
+              ))}
+            </div>
+          </details>
+          <button type="button" className="button-primary new-task" disabled={!writable}
+            onClick={() => { setFilter('all'); startAdding('not_started'); }}>
+            <span aria-hidden="true">＋</span> 新規タスク
+          </button>
+        </div>
+      </header>
+      <main>
+        <h2 className="sr-only">ステータス別のタスクボード</h2>
+        {error && <p className="error-message" role="alert">{error}</p>}
+        <TaskFilters query={query} onChange={setQuery} assignees={assigneeOptions} onClear={clearConditions} />
+        <p className="search-result" role="status">{visibleTasks.length}件を表示 / 全{tasks.length}件</p>
+        <div className="task-board">
+          {TASK_STATUSES.map(status => (
+            <TaskColumn key={status} status={status} tasks={visibleTasks.filter(task => task.status === status)} filtering={filtering}
+              disabled={!writable} adding={addingStatus === status}
+              onStartAdding={() => startAdding(status)} onCancelAdding={() => setAddingStatus(null)}
+              onAdd={add} onEdit={edit} onStatusChange={changeStatus} onToggle={toggle} onDelete={remove} />
+          ))}
+        </div>
+      </main>
+      <footer className="board-footer">
+        <div className="progress-summary"><span>{completedCount} / {tasks.length} 件完了</span><progress max="100" value={progress} aria-label="タスクの完了率" /><span>{progress}%</span></div>
+        <span>データはこのブラウザーに保存されます。</span>
+      </footer>
+    </div>
+  );
+}

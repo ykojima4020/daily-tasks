@@ -1,0 +1,57 @@
+import { useRef, useState } from 'react';
+import { matchesTaskFilter, matchesTaskQuery, changeTaskStatus, createTask, deleteTask, editTask, parseTasks, serializeTasks, STORAGE_KEY, toggleTask } from '../lib/tasks';
+import type { Task, TaskStatus, TaskDetails, TaskFilter, TaskQuery } from '../lib/tasks';
+
+interface InitialState { tasks: Task[]; error: string; writable: boolean }
+
+function loadTasks(): InitialState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return { tasks: raw === null ? [] : parseTasks(raw), error: '', writable: true };
+  } catch {
+    return { tasks: [], error: '保存データを読み込めませんでした。元のデータを保護するため、変更を停止しています。ブラウザーの保存設定やデータを確認して再読み込みしてください。', writable: false };
+  }
+}
+
+export function useTaskBoard() {
+  const [query, setQuery] = useState<TaskQuery>({ search: '', assignees: [], priorities: [] });
+  const [filter, setFilter] = useState<TaskFilter>('all');
+  const [addingStatus, setAddingStatus] = useState<TaskStatus | null>(null);
+  const [initial] = useState<InitialState>(loadTasks);
+  const [tasks, setTasks] = useState<Task[]>(initial.tasks);
+  // 描画を挟まない連続操作でも、直前に保存できたタスクを基準にする。
+  const savedTasks = useRef<Task[]>(initial.tasks);
+  const [error, setError] = useState<string>(initial.error);
+
+  function commit(action: (currentTasks: Task[]) => Task[]): boolean {
+    if (!initial.writable) return false;
+    try {
+      const nextTasks = action(savedTasks.current);
+      localStorage.setItem(STORAGE_KEY, serializeTasks(nextTasks));
+      savedTasks.current = nextTasks;
+      setTasks(nextTasks);
+      setError('');
+      return true;
+    } catch {
+      setError('保存できませんでした。変更は反映されていません。ブラウザーの保存容量や設定を確認し、もう一度お試しください。');
+      return false;
+    }
+  }
+
+  const visibleTasks = tasks.filter(task => matchesTaskFilter(task, filter) && matchesTaskQuery(task, query));
+  const assigneeOptions = [...new Set(['', ...tasks.map(task => task.assignee), ...query.assignees])].sort((a, b) => a.localeCompare(b, 'ja'));
+  function clearConditions(): void {
+    setQuery({ search: '', assignees: [], priorities: [] });
+    setFilter('all');
+  }
+
+  return {
+    query, setQuery, visibleTasks, assigneeOptions, clearConditions,
+    tasks, error, filter, setFilter, addingStatus, setAddingStatus, writable: initial.writable,
+    add: (title: string, status: TaskStatus = 'not_started', details?: TaskDetails): boolean => commit(currentTasks => [createTask(title, status, details), ...currentTasks]),
+    edit: (id: string, title: string, details?: TaskDetails): boolean => commit(currentTasks => editTask(currentTasks, id, title, details)),
+    changeStatus: (id: string, status: TaskStatus): boolean => commit(currentTasks => changeTaskStatus(currentTasks, id, status)),
+    toggle: (id: string): boolean => commit(currentTasks => toggleTask(currentTasks, id)),
+    remove: (id: string): boolean => commit(currentTasks => deleteTask(currentTasks, id)),
+  };
+}
