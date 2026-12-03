@@ -14,10 +14,9 @@ const filters: { value: TaskFilter; label: string }[] = [
 ];
 
 export default function App() {
-  const { tasks, error, writable, add, edit, changeStatus, toggle, remove, filter, setFilter, addingStatus, setAddingStatus, query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions } = useTaskBoard();
+  const { filtering, reorder, tasks, error, writable, add, edit, changeStatus, toggle, remove, filter, setFilter, addingStatus, setAddingStatus, query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions } = useTaskBoard();
   const completedCount = tasks.filter(task => task.status === 'completed').length;
   const progress = tasks.length ? Math.round(completedCount / tasks.length * 100) : 0;
-  const filtering = filter !== 'all' || Boolean(query.search.trim() || query.assignees.length || query.priorities.length || query.tags?.length);
 
   function startAdding(status: TaskStatus): void {
     setAddingStatus(status);
@@ -49,12 +48,13 @@ export default function App() {
         {error && <p className="error-message" role="alert">{error}</p>}
         <TaskFilters query={query} onChange={setQuery} assignees={assigneeOptions} tags={tagOptions} onClear={clearConditions} />
         <p className="search-result" role="status">{visibleTasks.length}件を表示 / 全{tasks.length}件</p>
+        <p id="reorder-help" className="reorder-help">{filtering ? '絞り込み中は並べ替えできません。条件をクリアしてください。' : '⠿を上下にドラッグ、またはフォーカスして↑↓キーで同じ列の順序を変更できます。Escapeでドラッグを中止します。'}</p>
         <div className="task-board">
           {TASK_STATUSES.map(status => (
             <TaskColumn key={status} status={status} tasks={visibleTasks.filter(task => task.status === status)} filtering={filtering}
               disabled={!writable} adding={addingStatus === status}
               onStartAdding={() => startAdding(status)} onCancelAdding={() => setAddingStatus(null)}
-              onAdd={add} onEdit={edit} onStatusChange={changeStatus} onToggle={toggle} onDelete={remove} />
+              onReorder={reorder} onAdd={add} onEdit={edit} onStatusChange={changeStatus} onToggle={toggle} onDelete={remove} />
           ))}
         </div>
       </main>

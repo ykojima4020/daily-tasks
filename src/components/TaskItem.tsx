@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { isTaskStatus, PRIORITY_LABELS, STATUS_LABELS, TASK_STATUSES } from '../lib/tasks';
 import type { Task, TaskStatus, TaskDetails } from '../lib/tasks';
@@ -6,6 +7,8 @@ import { TaskForm } from './TaskForm';
 
 interface TaskItemProps {
   task: Task;
+  reorderHandle?: ReactNode;
+  reorderClass?: string;
   disabled: boolean;
   onEdit: (id: string, title: string, details: TaskDetails) => boolean;
   onStatusChange: (id: string, status: TaskStatus) => void;
@@ -13,7 +16,7 @@ interface TaskItemProps {
   onDelete: (id: string) => void;
 }
 
-export function TaskItem({ task, disabled, onEdit, onStatusChange, onToggle, onDelete }: TaskItemProps) {
+export function TaskItem({ reorderHandle, reorderClass = '', task, disabled, onEdit, onStatusChange, onToggle, onDelete }: TaskItemProps) {
   const [editing, setEditing] = useState<'title' | 'assignee' | null>(null);
   const returnFocus = useRef<'title' | 'assignee' | null>(null);
   const assigneeButton = useRef<HTMLButtonElement>(null);
@@ -44,11 +47,12 @@ export function TaskItem({ task, disabled, onEdit, onStatusChange, onToggle, onD
   }
 
   return (
-    <li className={`task-item ${task.status === 'completed' ? 'is-completed' : ''}`}>
+    <li data-task-id={task.id} className={`task-item ${reorderClass} ${task.status === 'completed' ? 'is-completed' : ''}`}>
       {editing ? (
         <TaskForm autoFocusField={editing} purpose="edit" initialTitle={task.title} initialDetails={task} onCancel={() => setEditing(null)} onSubmit={handleEdit} disabled={disabled} />
       ) : (
         <>
+          {reorderHandle}
           <label className="task-label">
             <input type="checkbox" aria-label={`「${task.title}」を${task.status === 'completed' ? '未着手に戻す' : '完了にする'}`} checked={task.status === 'completed'} onChange={() => onToggle(task.id)} disabled={disabled} />
             <span className="task-title">{task.title}</span>

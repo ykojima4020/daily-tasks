@@ -169,3 +169,16 @@ export function matchesTaskQuery(task: Task, query: TaskQuery): boolean {
     && (!query.priorities.length || query.priorities.includes(task.priority))
     && (!query.tags?.length || query.tags.some(tag => task.tags.includes(tag)));
 }
+
+export type ReorderPosition = 'before' | 'after';
+
+// 配列順が表示順と保存順。タスク本体と他列の相対順は変更しない。
+export function reorderTasks(tasks: Task[], id: string, targetId: string, position: ReorderPosition): Task[] {
+  const source = tasks.find(task => task.id === id);
+  const target = tasks.find(task => task.id === targetId);
+  if (!source || !target || id === targetId || source.status !== target.status) return tasks;
+  const next = tasks.filter(task => task.id !== id);
+  const index = next.findIndex(task => task.id === targetId);
+  next.splice(index + (position === 'after' ? 1 : 0), 0, source);
+  return next.every((task, i) => task === tasks[i]) ? tasks : next;
+}

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { matchesTaskFilter, matchesTaskQuery, changeTaskStatus, createTask, deleteTask, editTask, parseTasks, serializeTasks, STORAGE_KEY, toggleTask } from '../lib/tasks';
-import type { Task, TaskStatus, TaskDetails, TaskFilter, TaskQuery } from '../lib/tasks';
+import { reorderTasks, matchesTaskFilter, matchesTaskQuery, changeTaskStatus, createTask, deleteTask, editTask, parseTasks, serializeTasks, STORAGE_KEY, toggleTask } from '../lib/tasks';
+import type { Task, TaskStatus, TaskDetails, TaskFilter, TaskQuery, ReorderPosition } from '../lib/tasks';
 
 interface InitialState { tasks: Task[]; error: string; writable: boolean }
 
@@ -27,6 +27,7 @@ export function useTaskBoard() {
     if (!initial.writable) return false;
     try {
       const nextTasks = action(savedTasks.current);
+      if (nextTasks === savedTasks.current) return false;
       localStorage.setItem(STORAGE_KEY, serializeTasks(nextTasks));
       savedTasks.current = nextTasks;
       setTasks(nextTasks);
@@ -38,6 +39,7 @@ export function useTaskBoard() {
     }
   }
 
+  const filtering = filter !== 'all' || Boolean(query.search.trim() || query.assignees.length || query.priorities.length || query.tags?.length);
   const visibleTasks = tasks.filter(task => matchesTaskFilter(task, filter) && matchesTaskQuery(task, query));
   const assigneeOptions = [...new Set(['', ...tasks.map(task => task.assignee), ...query.assignees])].sort((a, b) => a.localeCompare(b, 'ja'));
   const tagOptions = [...new Set([...tasks.flatMap(task => task.tags), ...(query.tags ?? [])])].sort((a, b) => a.localeCompare(b, 'ja'));
@@ -47,6 +49,8 @@ export function useTaskBoard() {
   }
 
   return {
+    filtering,
+    reorder: (id: string, targetId: string, position: ReorderPosition): boolean => !filtering && commit(currentTasks => reorderTasks(currentTasks, id, targetId, position)),
     query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions,
     tasks, error, filter, setFilter, addingStatus, setAddingStatus, writable: initial.writable,
     add: (title: string, status: TaskStatus = 'not_started', details?: TaskDetails): boolean => commit(currentTasks => [createTask(title, status, details), ...currentTasks]),
