@@ -41,7 +41,7 @@ test('旧v1/v2データを詳細の初期値で読み込み、IDと日時を保�
   const fields = { id: 'legacy', title: '既存', createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-02T00:00:00.000Z' };
   for (const version of [1, 2]) {
     const raw = JSON.stringify({ version, tasks: [{ ...fields, completed: true, status: 'completed' }] });
-    assert.deepEqual(parseTasks(raw), [{ ...fields, status: 'completed', assignee: '', priority: 'medium', dueDate: '', description: '', tags: [] }]);
+    assert.deepEqual(parseTasks(raw), [{ ...fields, status: 'completed', assignee: '', priority: 'medium', dueDate: '', description: '', tags: [], parentId: null }]);
   }
 });
 

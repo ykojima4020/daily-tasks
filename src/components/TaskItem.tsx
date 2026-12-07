@@ -1,11 +1,17 @@
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
-import { isTaskStatus, PRIORITY_LABELS, STATUS_LABELS, TASK_STATUSES } from '../lib/tasks';
-import type { Task, TaskStatus, TaskDetails } from '../lib/tasks';
+import { useEffect, useId, useRef, useState } from 'react';
+import { matchesTaskFilter, matchesTaskQuery, isTaskStatus, PRIORITY_LABELS, STATUS_LABELS, TASK_STATUSES } from '../lib/tasks';
+import type { Task, TaskStatus, TaskDetails, TaskQuery, TaskFilter } from '../lib/tasks';
 import { TagBadge } from './TagBadge';
 import { TaskForm } from './TaskForm';
 
 interface TaskItemProps {
+  matched?: boolean;
+  subtasks?: Task[];
+  query?: TaskQuery;
+  filter?: TaskFilter;
+  filtering?: boolean;
+  onAddSubtask?: (parentId: string, title: string, details?: TaskDetails) => boolean;
   task: Task;
   reorderHandle?: ReactNode;
   reorderClass?: string;
@@ -16,11 +22,31 @@ interface TaskItemProps {
   onDelete: (id: string) => void;
 }
 
-export function TaskItem({ reorderHandle, reorderClass = '', task, disabled, onEdit, onStatusChange, onToggle, onDelete }: TaskItemProps) {
+export function TaskItem({ matched = false, subtasks = [], query, filter = 'all', filtering = false, onAddSubtask, reorderHandle, reorderClass = '', task, disabled, onEdit, onStatusChange, onToggle, onDelete }: TaskItemProps) {
+  const [expanded, setExpanded] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const restoreAddFocus = useRef(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const subtaskListId = useId();
+  const childMatches = (child: Task): boolean => filtering && query !== undefined && matchesTaskFilter(child, filter) && matchesTaskQuery(child, query);
+  const autoExpand = subtasks.some(childMatches);
+  const showChildren = expanded || autoExpand || adding;
   const [editing, setEditing] = useState<'title' | 'assignee' | null>(null);
   const returnFocus = useRef<'title' | 'assignee' | null>(null);
   const assigneeButton = useRef<HTMLButtonElement>(null);
   const menuSummary = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!adding && restoreAddFocus.current) {
+      addButton.current?.focus();
+      restoreAddFocus.current = false;
+    }
+  }, [adding]);
+
+  function finishAdding(): void {
+    restoreAddFocus.current = true;
+    setAdding(false);
+  }
 
   useEffect(() => {
     if (editing !== null || returnFocus.current === null) return;
@@ -41,22 +67,24 @@ export function TaskItem({ reorderHandle, reorderClass = '', task, disabled, onE
   }
 
   function handleDelete(): void {
-    if (window.confirm(`「${task.title}」を削除しますか？`)) {
+    if (window.confirm(`「${task.title}」を削除しますか？${subtasks.length ? `サブタスク${subtasks.length}件も一緒に削除されます。` : ''}`)) {
       onDelete(task.id);
     }
   }
 
   return (
-    <li data-task-id={task.id} className={`task-item ${reorderClass} ${task.status === 'completed' ? 'is-completed' : ''}`}>
+    <li data-task-id={task.id} className={`task-item ${reorderClass} ${matched ? 'subtask-match' : ''} ${task.status === 'completed' ? 'is-completed' : ''}`}>
       {editing ? (
         <TaskForm autoFocusField={editing} purpose="edit" initialTitle={task.title} initialDetails={task} onCancel={() => setEditing(null)} onSubmit={handleEdit} disabled={disabled} />
       ) : (
         <>
+          {matched && <p className="subtask-match-label">条件に一致</p>}
           {reorderHandle}
           <label className="task-label">
             <input type="checkbox" aria-label={`「${task.title}」を${task.status === 'completed' ? '未着手に戻す' : '完了にする'}`} checked={task.status === 'completed'} onChange={() => onToggle(task.id)} disabled={disabled} />
             <span className="task-title">{task.title}</span>
           </label>
+          {task.parentId !== null && <p className="subtask-status">ステータス：{STATUS_LABELS[task.status]}</p>}
           {task.description && <p className="task-description">{task.description}</p>}
           {task.tags.length > 0 && <ul className="tag-list" aria-label={`「${task.title}」のタグ`}>
             {task.tags.map(tag => <li key={tag}><TagBadge name={tag} /></li>)}
@@ -84,6 +112,30 @@ export function TaskItem({ reorderHandle, reorderClass = '', task, disabled, onE
             <button type="button" className="delete-button" onClick={handleDelete} disabled={disabled} aria-label={`「${task.title}」を削除`}>削除</button>
             </div>
           </details>
+          {task.parentId === null && onAddSubtask && <div className="subtask-section">
+            {subtasks.length > 0 && <button type="button" className="button-secondary subtask-expand"
+              aria-expanded={showChildren} aria-controls={subtaskListId}
+              disabled={autoExpand || adding} onClick={() => setExpanded(!expanded)}>
+              サブタスク {subtasks.filter(child => child.status === 'completed').length} / {subtasks.length} 件完了
+              <span aria-hidden="true">{showChildren ? ' ▴' : ' ▾'}</span>
+            </button>}
+            <button ref={addButton} type="button" className="button-secondary" disabled={disabled || adding}
+              aria-label={`「${task.title}」にサブタスクを追加`} aria-expanded={adding}
+              onClick={() => { setAdding(true); setExpanded(true); }}>＋ サブタスクを追加</button>
+            <div id={subtaskListId} hidden={!showChildren}>
+              {adding && <div className="subtask-add"><TaskForm disabled={disabled}
+                onCancel={finishAdding}
+                onSubmit={(title, details) => {
+                  const saved = onAddSubtask(task.id, title, details);
+                  if (saved) finishAdding();
+                  return saved;
+                }} /></div>}
+              <ul className="subtask-list" aria-label={`「${task.title}」のサブタスク`}>
+                {subtasks.map(child => <TaskItem key={child.id} task={child} matched={childMatches(child)}
+                  disabled={disabled} onEdit={onEdit} onStatusChange={onStatusChange} onToggle={onToggle} onDelete={onDelete} />)}
+              </ul>
+            </div>
+          </div>}
         </>
       )}
     </li>

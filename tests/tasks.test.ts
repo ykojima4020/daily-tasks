@@ -40,7 +40,7 @@ test('保存形式を往復でき、完了状態と日本語を保持する', ()
 
 test('破損・未知バージョン・不正な型・重複IDを拒否する', () => {
   const task = createTask('買い物');
-  const invalidData: unknown[] = [null, [], {}, { version: 6, tasks: [] },
+  const invalidData: unknown[] = [null, [], {}, { version: 7, tasks: [] },
     { version: 2, tasks: [null] }, { version: 2, tasks: [{ ...task, status: 'invalid' }] },
     { version: 2, tasks: [{ ...task, createdAt: 'invalid' }] },
     { version: 2, tasks: [{ ...task, title: '  ' }] }, { version: 2, tasks: [task, task] }];
@@ -77,10 +77,10 @@ test('v1の未完了・完了を移行し、ID・名前・日時を維持する'
   const raw = JSON.stringify({ version: 1, tasks: legacy });
   const migrated = parseTasks(raw);
   assert.deepEqual(migrated, [
-    { ...fields, status: 'not_started', assignee: '', priority: 'medium', dueDate: '', description: '', tags: [] },
-    { ...fields, id: 'second', status: 'completed', assignee: '', priority: 'medium', dueDate: '', description: '', tags: [] },
+    { ...fields, status: 'not_started', assignee: '', priority: 'medium', dueDate: '', description: '', tags: [], parentId: null },
+    { ...fields, id: 'second', status: 'completed', assignee: '', priority: 'medium', dueDate: '', description: '', tags: [], parentId: null },
   ]);
-  assert.equal(JSON.parse(serializeTasks(migrated)).version, 5);
+  assert.equal(JSON.parse(serializeTasks(migrated)).version, 6);
   assert.deepEqual(parseTasks(serializeTasks(migrated)), migrated);
   assert.equal(JSON.stringify({ version: 1, tasks: legacy }), raw);
 });

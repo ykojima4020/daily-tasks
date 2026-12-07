@@ -155,3 +155,15 @@ textarea:focus-visible { outline: 2px solid #4b4b48; outline-offset: 4px; }
 .task-item.drop-before::before, .task-item.drop-after::after { content: ''; position: absolute; left: 0; right: 0; height: 4px; background: #2563eb; border-radius: 2px; }
 .task-item.drop-before::before { top: -8px; }
 .task-item.drop-after::after { bottom: -8px; }
+
+.subtask-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid #e6e5e1; display: grid; gap: 10px; }
+.subtask-section > button { width: 100%; white-space: normal; }
+.subtask-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.subtask-list > .task-item { padding: 12px; background: #fafaf8; }
+.subtask-list .task-label input { position: static; opacity: 1; flex-shrink: 0; }
+.subtask-list .task-title, .subtask-list .task-item:hover .task-title, .subtask-list .task-item:focus-within .task-title { padding-left: 0; }
+.subtask-status, .subtask-match-label { font-size: 12px; margin: 8px 0; }
+.subtask-match-label { color: #174ea6; font-weight: 600; }
+.subtask-list > .subtask-match { border-color: #2563eb; }
+.subtask-add { margin-top: 12px; }
+.task-item.is-completed > .task-label .task-title { text-decoration: line-through; color: #777; }

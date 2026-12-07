@@ -1,7 +1,7 @@
 import { TaskFilters } from './components/TaskFilters';
 import { TaskColumn } from './components/TaskColumn';
 import { useTaskBoard } from './hooks/useTaskBoard';
-import { matchesTaskFilter, TASK_STATUSES } from './lib/tasks';
+import { TASK_STATUSES } from './lib/tasks';
 import type { TaskFilter, TaskStatus } from './lib/tasks';
 
 const filters: { value: TaskFilter; label: string }[] = [
@@ -14,9 +14,9 @@ const filters: { value: TaskFilter; label: string }[] = [
 ];
 
 export default function App() {
-  const { filtering, reorder, tasks, error, writable, add, edit, changeStatus, toggle, remove, filter, setFilter, addingStatus, setAddingStatus, query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions } = useTaskBoard();
-  const completedCount = tasks.filter(task => task.status === 'completed').length;
-  const progress = tasks.length ? Math.round(completedCount / tasks.length * 100) : 0;
+  const { rootTasks, countForFilter, addSubtask, filtering, reorder, tasks, error, writable, add, edit, changeStatus, toggle, remove, filter, setFilter, addingStatus, setAddingStatus, query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions } = useTaskBoard();
+  const completedCount = rootTasks.filter(task => task.status === 'completed').length;
+  const progress = rootTasks.length ? Math.round(completedCount / rootTasks.length * 100) : 0;
 
   function startAdding(status: TaskStatus): void {
     setAddingStatus(status);
@@ -25,14 +25,14 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="board-header">
-        <div className="board-title"><h1>TaskBoard</h1><span className="total-count">{tasks.length}件のタスク</span></div>
+        <div className="board-title"><h1>TaskBoard</h1><span className="total-count">{rootTasks.length}件のタスク</span></div>
         <div className="header-actions">
           <details className="filter-menu">
             <summary>絞り込み{filter !== 'all' && ' •'}</summary>
             <div className="filter-options" role="group" aria-label="タスクの表示切り替え">
               {filters.map(item => (
                 <button type="button" key={item.value} onClick={() => setFilter(item.value)} aria-pressed={filter === item.value}>
-                  {item.label}<span>{tasks.filter(task => matchesTaskFilter(task, item.value)).length}</span>
+                  {item.label}<span>{countForFilter(item.value)}</span>
                 </button>
               ))}
             </div>
@@ -47,11 +47,11 @@ export default function App() {
         <h2 className="sr-only">ステータス別のタスクボード</h2>
         {error && <p className="error-message" role="alert">{error}</p>}
         <TaskFilters query={query} onChange={setQuery} assignees={assigneeOptions} tags={tagOptions} onClear={clearConditions} />
-        <p className="search-result" role="status">{visibleTasks.length}件を表示 / 全{tasks.length}件</p>
+        <p className="search-result" role="status">親タスク{visibleTasks.length}件を表示 / 全{rootTasks.length}件</p>
         <p id="reorder-help" className="reorder-help">{filtering ? '絞り込み中は並べ替えできません。条件をクリアしてください。' : '⠿を上下にドラッグ、またはフォーカスして↑↓キーで同じ列の順序を変更できます。Escapeでドラッグを中止します。'}</p>
         <div className="task-board">
           {TASK_STATUSES.map(status => (
-            <TaskColumn key={status} status={status} tasks={visibleTasks.filter(task => task.status === status)} filtering={filtering}
+            <TaskColumn key={status} status={status} tasks={visibleTasks.filter(task => task.status === status)} filtering={filtering} allTasks={tasks} query={query} filter={filter} onAddSubtask={addSubtask}
               disabled={!writable} adding={addingStatus === status}
               onStartAdding={() => startAdding(status)} onCancelAdding={() => setAddingStatus(null)}
               onReorder={reorder} onAdd={add} onEdit={edit} onStatusChange={changeStatus} onToggle={toggle} onDelete={remove} />
@@ -59,7 +59,7 @@ export default function App() {
         </div>
       </main>
       <footer className="board-footer">
-        <div className="progress-summary"><span>{completedCount} / {tasks.length} 件完了</span><progress max="100" value={progress} aria-label="タスクの完了率" /><span>{progress}%</span></div>
+        <div className="progress-summary"><span>{completedCount} / {rootTasks.length} 件完了</span><progress max="100" value={progress} aria-label="タスクの完了率" /><span>{progress}%</span></div>
         <span>データはこのブラウザーに保存されます。</span>
       </footer>
     </div>

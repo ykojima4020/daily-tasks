@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { reorderTasks, matchesTaskFilter, matchesTaskQuery, changeTaskStatus, createTask, deleteTask, editTask, parseTasks, serializeTasks, STORAGE_KEY, toggleTask } from '../lib/tasks';
+import { addSubtask, matchesTaskFamily, reorderTasks, changeTaskStatus, createTask, deleteTask, editTask, parseTasks, serializeTasks, STORAGE_KEY, toggleTask } from '../lib/tasks';
 import type { Task, TaskStatus, TaskDetails, TaskFilter, TaskQuery, ReorderPosition } from '../lib/tasks';
 
 interface InitialState { tasks: Task[]; error: string; writable: boolean }
@@ -40,7 +40,9 @@ export function useTaskBoard() {
   }
 
   const filtering = filter !== 'all' || Boolean(query.search.trim() || query.assignees.length || query.priorities.length || query.tags?.length);
-  const visibleTasks = tasks.filter(task => matchesTaskFilter(task, filter) && matchesTaskQuery(task, query));
+  const rootTasks = tasks.filter(task => task.parentId === null);
+  const visibleTasks = rootTasks.filter(task => matchesTaskFamily(tasks, task, filter, query));
+  const countForFilter = (value: TaskFilter): number => rootTasks.filter(task => matchesTaskFamily(tasks, task, value, query)).length;
   const assigneeOptions = [...new Set(['', ...tasks.map(task => task.assignee), ...query.assignees])].sort((a, b) => a.localeCompare(b, 'ja'));
   const tagOptions = [...new Set([...tasks.flatMap(task => task.tags), ...(query.tags ?? [])])].sort((a, b) => a.localeCompare(b, 'ja'));
   function clearConditions(): void {
@@ -49,7 +51,8 @@ export function useTaskBoard() {
   }
 
   return {
-    filtering,
+    filtering, rootTasks, countForFilter,
+    addSubtask: (parentId: string, title: string, details?: TaskDetails): boolean => commit(currentTasks => addSubtask(currentTasks, parentId, title, details)),
     reorder: (id: string, targetId: string, position: ReorderPosition): boolean => !filtering && commit(currentTasks => reorderTasks(currentTasks, id, targetId, position)),
     query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions,
     tasks, error, filter, setFilter, addingStatus, setAddingStatus, writable: initial.writable,

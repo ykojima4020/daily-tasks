@@ -56,13 +56,14 @@ export interface Task extends TaskDetails {
   tags: string[];
   description: string;
   id: string;
+  parentId: string | null;
   title: string;
   status: TaskStatus;
   createdAt: string;
   updatedAt: string;
 }
 
-// 旧データを同じキーから読み込み、次の正常な保存時にv5形式へ移行する。
+// 旧データを同じキーから読み込み、次の正常な保存時にv6形式へ移行する。
 export const STORAGE_KEY = 'daily-tasks:v1';
 export const MAX_TITLE_LENGTH = 200;
 
@@ -76,7 +77,7 @@ export function normalizeTitle(title: string): string {
 
 export function createTask(title: string, status: TaskStatus = 'not_started', details: TaskDetails = DEFAULT_DETAILS): Task {
   const timestamp = new Date().toISOString();
-  return { ...normalizeDetails(details), id: crypto.randomUUID(), title: normalizeTitle(title), status, createdAt: timestamp, updatedAt: timestamp };
+  return { ...normalizeDetails(details), id: crypto.randomUUID(), parentId: null, title: normalizeTitle(title), status, createdAt: timestamp, updatedAt: timestamp };
 }
 
 export function editTask(tasks: Task[], id: string, title: string, details?: TaskDetails): Task[] {
@@ -102,7 +103,7 @@ export function matchesTaskFilter(task: Task, filter: TaskFilter): boolean {
 }
 
 export function deleteTask(tasks: Task[], id: string): Task[] {
-  return tasks.filter(task => task.id !== id);
+  return tasks.filter(task => task.id !== id && task.parentId !== id);
 }
 
 function hasTaskFields(value: unknown): value is Pick<Task, 'id' | 'title' | 'createdAt' | 'updatedAt'> {
@@ -114,7 +115,7 @@ function hasTaskFields(value: unknown): value is Pick<Task, 'id' | 'title' | 'cr
     && typeof task.updatedAt === 'string' && Number.isFinite(Date.parse(task.updatedAt));
 }
 
-function parseTask(value: unknown, version: 1 | 2 | 3 | 4 | 5): Task {
+function parseTask(value: unknown, version: 1 | 2 | 3 | 4 | 5 | 6): Task {
   if (hasTaskFields(value)) {
     let status: TaskStatus | undefined;
     if (version === 1 && 'completed' in value && typeof value.completed === 'boolean') {
@@ -125,10 +126,13 @@ function parseTask(value: unknown, version: 1 | 2 | 3 | 4 | 5): Task {
     if (version >= 4 && (!('description' in value) || typeof value.description !== 'string')) {
       throw new Error('保存データの説明が正しくありません。');
     }
-    if (version === 5 && !('tags' in value)) throw new Error('保存データのタグが正しくありません。');
-    if (version === 5 && 'tags' in value) normalizeTags(value.tags);
+    if (version >= 5 && !('tags' in value)) throw new Error('保存データのタグが正しくありません。');
+    if (version >= 5 && 'tags' in value) normalizeTags(value.tags);
+    if (version === 6 && (!('parentId' in value) || (value.parentId !== null && (typeof value.parentId !== 'string' || !value.parentId)))) {
+      throw new Error('保存データの親タスクが正しくありません。');
+    }
     if (status !== undefined) {
-      return { ...normalizeDetails(version >= 3 ? { ...value, description: version >= 4 && 'description' in value ? value.description : '', tags: version === 5 && 'tags' in value ? value.tags : [] } : DEFAULT_DETAILS), id: value.id, title: value.title, status, createdAt: value.createdAt, updatedAt: value.updatedAt };
+      return { ...normalizeDetails(version >= 3 ? { ...value, description: version >= 4 && 'description' in value ? value.description : '', tags: version >= 5 && 'tags' in value ? value.tags : [] } : DEFAULT_DETAILS), id: value.id, parentId: version === 6 && 'parentId' in value ? value.parentId as string | null : null, title: value.title, status, createdAt: value.createdAt, updatedAt: value.updatedAt };
     }
   }
   throw new Error('保存データの形式が正しくありません。');
@@ -137,7 +141,7 @@ function parseTask(value: unknown, version: 1 | 2 | 3 | 4 | 5): Task {
 export function parseTasks(raw: string): Task[] {
   const data: unknown = JSON.parse(raw);
   if (typeof data !== 'object' || data === null || !('version' in data)
-    || (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5)
+    || (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5 && data.version !== 6)
     || !('tasks' in data) || !Array.isArray(data.tasks)) {
     throw new Error('保存データの形式が正しくありません。');
   }
@@ -146,11 +150,16 @@ export function parseTasks(raw: string): Task[] {
   if (new Set(tasks.map(task => task.id)).size !== tasks.length) {
     throw new Error('保存データに重複するIDがあります。');
   }
+  for (const task of tasks) {
+    if (task.parentId !== null && (task.parentId === task.id || !tasks.some(parent => parent.id === task.parentId && parent.parentId === null))) {
+      throw new Error('保存データの親子関係が正しくありません。');
+    }
+  }
   return tasks;
 }
 
 export function serializeTasks(tasks: Task[]): string {
-  return JSON.stringify({ version: 5, tasks });
+  return JSON.stringify({ version: 6, tasks });
 }
 
 
@@ -176,9 +185,21 @@ export type ReorderPosition = 'before' | 'after';
 export function reorderTasks(tasks: Task[], id: string, targetId: string, position: ReorderPosition): Task[] {
   const source = tasks.find(task => task.id === id);
   const target = tasks.find(task => task.id === targetId);
-  if (!source || !target || id === targetId || source.status !== target.status) return tasks;
+  if (!source || !target || id === targetId || source.status !== target.status || source.parentId !== null || target.parentId !== null) return tasks;
   const next = tasks.filter(task => task.id !== id);
   const index = next.findIndex(task => task.id === targetId);
   next.splice(index + (position === 'after' ? 1 : 0), 0, source);
   return next.every((task, i) => task === tasks[i]) ? tasks : next;
+}
+
+export function addSubtask(tasks: Task[], parentId: string, title: string, details: TaskDetails = DEFAULT_DETAILS): Task[] {
+  if (!tasks.some(task => task.id === parentId && task.parentId === null)) {
+    throw new Error('サブタスクは親タスクにのみ追加できます。');
+  }
+  return [...tasks, { ...createTask(title, 'not_started', details), parentId }];
+}
+
+export function matchesTaskFamily(tasks: Task[], parent: Task, filter: TaskFilter, query: TaskQuery): boolean {
+  return tasks.some(task => (task.id === parent.id || task.parentId === parent.id)
+    && matchesTaskFilter(task, filter) && matchesTaskQuery(task, query));
 }

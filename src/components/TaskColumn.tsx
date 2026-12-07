@@ -3,9 +3,13 @@ import type { PointerEvent } from 'react';
 import { TaskForm } from './TaskForm';
 import { TaskItem } from './TaskItem';
 import { STATUS_LABELS } from '../lib/tasks';
-import type { Task, TaskStatus, TaskDetails, ReorderPosition } from '../lib/tasks';
+import type { Task, TaskStatus, TaskDetails, ReorderPosition, TaskQuery, TaskFilter } from '../lib/tasks';
 
 interface TaskColumnProps {
+  allTasks: Task[];
+  query: TaskQuery;
+  filter: TaskFilter;
+  onAddSubtask: (parentId: string, title: string, details?: TaskDetails) => boolean;
   onReorder: (id: string, targetId: string, position: ReorderPosition) => boolean;
   status: TaskStatus;
   tasks: Task[];
@@ -21,7 +25,7 @@ interface TaskColumnProps {
   onDelete: (id: string) => void;
 }
 
-export function TaskColumn({ onReorder, status, tasks, filtering, disabled, adding, onStartAdding, onCancelAdding, onAdd, onEdit, onStatusChange, onToggle, onDelete }: TaskColumnProps) {
+export function TaskColumn({ allTasks, query, filter, onAddSubtask, onReorder, status, tasks, filtering, disabled, adding, onStartAdding, onCancelAdding, onAdd, onEdit, onStatusChange, onToggle, onDelete }: TaskColumnProps) {
   const list = useRef<HTMLUListElement>(null);
   const [drag, setDrag] = useState<{ id: string; targetId: string; position: ReorderPosition } | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -35,8 +39,8 @@ export function TaskColumn({ onReorder, status, tasks, filtering, disabled, addi
   }
 
   function destination(event: PointerEvent<HTMLButtonElement>): { targetId: string; position: ReorderPosition } | null {
-    const card = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-task-id]');
-    if (!card?.dataset.taskId || !list.current?.contains(card) || card.querySelector('.task-form')) return null;
+    const card = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.task-list > [data-task-id]');
+    if (!card?.dataset.taskId || !list.current?.contains(card) || card.querySelector('.task-form') || !tasks.some(task => task.id === card.dataset.taskId)) return null;
     const rect = card.getBoundingClientRect();
     return { targetId: card.dataset.taskId, position: event.clientY < rect.top + rect.height / 2 ? 'before' : 'after' };
   }
@@ -89,7 +93,7 @@ export function TaskColumn({ onReorder, status, tasks, filtering, disabled, addi
             }}
             onPointerCancel={() => setDrag(null)} onLostPointerCapture={() => setDrag(null)}
           ><span aria-hidden="true">⠿</span></button>}
-          key={task.id} task={task} disabled={disabled} onEdit={onEdit} onStatusChange={onStatusChange} onToggle={onToggle} onDelete={onDelete} />)}
+          key={task.id} task={task} subtasks={allTasks.filter(child => child.parentId === task.id)} query={query} filter={filter} filtering={filtering} onAddSubtask={onAddSubtask} disabled={disabled} onEdit={onEdit} onStatusChange={onStatusChange} onToggle={onToggle} onDelete={onDelete} />)}
       </ul>
       {!tasks.length && !adding && <p className="column-empty">{filtering ? '条件に一致するタスクはありません' : 'タスクはありません'}<br /><span>{filtering ? '検索・フィルターの条件を変更してください。' : '上のボタンから追加できます。'}</span></p>}
     </section>
