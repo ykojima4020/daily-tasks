@@ -1,5 +1,18 @@
 # 開発計画
 
+## PR #4マージ後の確認と未コミット変更の退避（2026-12-03）
+
+- [x] GitHubでPR #4のMERGEDとマージ日時（2026-12-03 17:04:14 JST）を確認。origin/mainは`dea7d5381946fd2e7577a3f0a28d578ba7a6666a`。PRのコミット`6426e64`とmainのツリーは差分なし。GitHub上のチェック結果は登録なし。
+- [x] 未コミット差分は8ファイル、276行追加・28行削除。自動スクロール、列をまたぐドラッグ移動、関連テスト11件の追加・説明更新はmainに未収録。対象：PLANS.md、README.md、src/App.tsx、src/components/TaskColumn.tsx、src/hooks/useTaskBoard.ts、src/lib/tasks.ts、src/styles.css、tests/reorder.test.tsx。
+- [x] 元の差分を`/private/tmp/daily-tasks-pre-stash-20261203.patch`にも保存し、`git stash push --include-untracked`で退避。stashは`bb92f2a9b540460c40b32aba1721dea6c557fe82`（作成時`stash@{0}`、メッセージ：`safety: uncommitted auto-scroll and cross-column drag before main verification 2026-12-03`）。stashのパッチと退避前パッチの完全一致、退避後の作業ツリーがクリーンであることを確認。stashは適用・削除していない。
+- [x] 通常の`git switch main`と`git merge --ff-only origin/main`でローカルmainを更新。ローカルとorigin/mainは同一コミット。
+- [x] マージ後のmainで`npm run test:run`全48件、`npm run lint`、`npm run build`（型チェック含む）成功。
+- [x] browser-testスキルとPlaywright MCPを使用し、専用オリジン`http://127.0.0.1:5203/`・隔離コンテキストで受け入れ確認。詳細・タグ付き追加、同列内のキーボード／マウス並べ替え、挿入位置表示、フォーカス、全フィールド保持、再読み込み保持、Escape中止、絞り込み中の無効化・解除、検索語クリア時のタグ条件保持、編集保存、メニューでのステータス変更、完了操作と再読み込み、テストタスク削除のキャンセル・確定を確認。列をまたぐドロップはマージ済み仕様どおり変更なし。
+- [x] 390pxで1列、1440pxで4列、両方とも横はみ出しなし。初回favicon.icoの404が1件、操作による追加コンソールエラーなし。アプリ資源の通信は200/304。追加順のテスト想定を実際の先頭追加に合わせて修正し再確認。完了操作でチェックボックス名が変わるためcheckの待機はタイムアウトしたが、完了列・チェック済み状態・再読み込みで成功を確認。削除ダイアログのツール応答後も最終状態を再確認。
+- [x] 起動した検証サーバーとブラウザータブを終了。既存ユーザーデータは操作していない。実タッチ端末は未検証。
+
+判断：PR #4自体のマージに問題は見つからなかった。退避した自動スクロール・列間移動をmainへ反映するには追加PRが必要。ユーザー承認待ちとして、変更の破棄・強制チェックアウト・追加コミット・PR作成は実行していない。この確認記録のみmain上の未コミット変更として残す。
+
 ## Issue #1：タグ機能（2026-12-01）
 
 - [x] GitHub Issue #1の全要件を確認し、`feat/issue-1-task-tags`ブランチで実装。
