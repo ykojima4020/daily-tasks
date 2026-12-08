@@ -181,6 +181,27 @@ export function matchesTaskQuery(task: Task, query: TaskQuery): boolean {
 
 export type ReorderPosition = 'before' | 'after';
 
+export interface TaskDropTarget {
+  status: TaskStatus;
+  targetId: string | null;
+  position: ReorderPosition;
+}
+
+// ステータスと配列順を同時に変更し、保存処理へ一度で渡す。
+export function moveTask(tasks: Task[], id: string, status: TaskStatus, targetId: string | null = null, position: ReorderPosition = 'after'): Task[] {
+  const source = tasks.find(task => task.id === id);
+  if (!source || source.parentId !== null || !isTaskStatus(status) || id === targetId) return tasks;
+  const target = targetId === null ? undefined : tasks.find(task => task.id === targetId);
+  if (targetId !== null && (!target || target.parentId !== null || target.status !== status)) return tasks;
+  const next = tasks.filter(task => task.id !== id);
+  const moved = source.status === status ? source : { ...source, status, updatedAt: new Date().toISOString() };
+  const lastInColumn = next.reduce((last, task, index) => task.parentId === null && task.status === status ? index : last, -1);
+  const index = target ? next.findIndex(task => task.id === targetId) + (position === 'after' ? 1 : 0)
+    : lastInColumn < 0 ? next.length : lastInColumn + 1;
+  next.splice(index, 0, moved);
+  return next.every((task, i) => task === tasks[i]) ? tasks : next;
+}
+
 // 配列順が表示順と保存順。タスク本体と他列の相対順は変更しない。
 export function reorderTasks(tasks: Task[], id: string, targetId: string, position: ReorderPosition): Task[] {
   const source = tasks.find(task => task.id === id);
