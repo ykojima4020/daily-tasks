@@ -72,6 +72,8 @@ h1 { font-size: clamp(30px, 2.5vw, 46px); font-weight: 750; letter-spacing: -.04
 .task-item:has(.task-form) { padding: 16px; }
 .board-footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 22px; color: #72726c; font-size: 12px; }
 .progress-summary { display: flex; align-items: center; gap: 12px; }
+.storage-notice { line-height: 1.8; }
+.storage-notice p { margin: 0; }
 progress { appearance: none; width: 100px; height: 4px; border: 0; border-radius: 9px; overflow: hidden; background: #e3e2dc; accent-color: #55554e; }
 progress::-webkit-progress-bar { background: #e3e2dc; }
 progress::-webkit-progress-value { background: #55554e; border-radius: 9px; }

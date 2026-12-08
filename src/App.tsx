@@ -63,7 +63,11 @@ export default function App() {
       </main>
       <footer className="board-footer">
         <div className="progress-summary"><span>{completedCount} / {rootTasks.length} 件完了</span><progress max="100" value={progress} aria-label="タスクの完了率" /><span>{progress}%</span></div>
-        <span>データはこのブラウザーに保存されます。</span>
+        <div className="storage-notice">
+          <p>データはこの端末・ブラウザーに保存され、他の利用者とは共有されません。</p>
+          <p>端末間の同期はありません。ブラウザーの保存データを削除すると、タスクも消えます。</p>
+          <p>ローカル開発環境のタスクは、公開サイトへ自動では引き継がれません。</p>
+        </div>
       </footer>
     </div>
   );

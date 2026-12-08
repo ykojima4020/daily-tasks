@@ -25,7 +25,35 @@ npm run dev
 
 ## GitHub Pages
 
-`npm run build`で生成した`dist`ディレクトリをGitHub Pagesに公開してください。Viteの`base: './'`によりリポジトリ配下のURLにも対応します。ルーターやバックエンドは不要です。
+公開URL：**https://ykojima4020.github.io/daily-tasks/**
+
+`.github/workflows/deploy.yml`で公開を管理します。main宛てのPRでは検証のみを実行し、mainへのpushでは検証に成功した`dist`をGitHub Pagesへ自動公開します。Node.js 22.18.0・`npm ci`で依存関係を揃え、Lint・全テスト・型チェックを含む本番ビルドを実行します。公開ジョブだけにPagesとOIDCの書き込み権限を付け、同時の公開は直列化します。
+
+Viteの`base: './'`を維持し、リポジトリ配下のURLへ配信します。ルーター・バックエンド・追加のAPIキーは不要です。`dist`以外の開発用ファイルはサイトへ配信しません。リポジトリ自体は公開のため、ソースコードとGit履歴は閲覧できます。
+
+### 保存データについて
+
+- タスクは利用中の端末・ブラウザーのlocalStorageに保存され、他の利用者とは共有されません。端末間の同期やサーバーへのバックアップはありません。
+- ブラウザーの保存データを削除するとタスクも失われます。プライベートブラウジングでは、ウィンドウを閉じると保存データが失われる場合があります。
+- localhostなどのローカル開発環境と公開サイトは保存先が異なるため、タスクは自動で引き継がれません。初回公開には移行・インポート・エクスポート機能を含みません。既存のローカルデータはそのまま残ります。
+- localStorageはURLのパスではなくオリジン単位です。同じ`https://ykojima4020.github.io`配下の別アプリは同じ保存領域へアクセスできるため、他のアプリで保存キー`daily-tasks:v1`を再利用しないでください。
+
+### 初回公開
+
+1. Git履歴・画像・設定を含め、認証情報や非公開データがないことを確認する。問題があれば公開を中止し、履歴の書き換えは別途判断する。
+2. 公開設定のPRで検証と本番ビルドのブラウザー確認を終え、mainへマージする。
+3. リポジトリのSettings → General → Danger Zoneで公開範囲をPublicにする。
+4. Settings → Pages → Build and deploymentのSourceを **GitHub Actions** にする。HTTPSを有効にする。初回は設定前の自動公開が失敗する場合がある。
+5. Actions → **Validate and deploy to GitHub Pages** → **Run workflow**でmainを選択して実行する。検証が成功した場合だけ公開される。main以外での手動実行は検証のみ。
+6. 公開URLで表示・操作・再読み込み後の保存と、PC・スマートフォン幅の表示を確認する。実際の利用データは使わず、隔離したブラウザーで検証する。
+
+### 更新と復旧
+
+変更は作業ブランチからPRを作成し、検証結果を確認してmainへマージします。公開URLと公開の成否はActionsの実行結果と`github-pages`環境で確認できます。
+
+Lint・テスト・ビルドが失敗した場合は新しい版を公開しません。公開処理が失敗した場合はログを確認して修正後に再実行します。アプリの不具合は原因の変更をrevertするPRを作成し、検証後にマージして再公開します。ブラウザーの保存データは削除しません。保存形式を変更する更新では、コードを戻す前に旧版との読み込み互換性を確認してください。
+
+公式資料：[GitHub PagesのActionsワークフロー](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)、[Vite 6の静的サイト公開](https://v6.vite.dev/guide/static-deploy)
 
 ## 今後の開発
 
