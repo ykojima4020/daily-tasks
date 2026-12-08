@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { addSubtask, matchesTaskFamily, reorderTasks, changeTaskStatus, createTask, deleteTask, editTask, parseTasks, serializeTasks, STORAGE_KEY, toggleTask } from '../lib/tasks';
+import { moveTask, addSubtask, matchesTaskFamily, reorderTasks, changeTaskStatus, createTask, deleteTask, editTask, parseTasks, serializeTasks, STORAGE_KEY, toggleTask } from '../lib/tasks';
 import type { Task, TaskStatus, TaskDetails, TaskFilter, TaskQuery, ReorderPosition } from '../lib/tasks';
 
 interface InitialState { tasks: Task[]; error: string; writable: boolean }
@@ -53,6 +53,7 @@ export function useTaskBoard() {
   return {
     filtering, rootTasks, countForFilter,
     addSubtask: (parentId: string, title: string, details?: TaskDetails): boolean => commit(currentTasks => addSubtask(currentTasks, parentId, title, details)),
+    move: (id: string, status: TaskStatus, targetId: string | null = null, position: ReorderPosition = 'after'): boolean => !filtering && commit(currentTasks => moveTask(currentTasks, id, status, targetId, position)),
     reorder: (id: string, targetId: string, position: ReorderPosition): boolean => !filtering && commit(currentTasks => reorderTasks(currentTasks, id, targetId, position)),
     query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions,
     tasks, error, filter, setFilter, addingStatus, setAddingStatus, writable: initial.writable,

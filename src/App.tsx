@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import type { TaskDragState } from './components/TaskColumn';
 import { TaskFilters } from './components/TaskFilters';
 import { TaskColumn } from './components/TaskColumn';
 import { useTaskBoard } from './hooks/useTaskBoard';
@@ -14,7 +16,8 @@ const filters: { value: TaskFilter; label: string }[] = [
 ];
 
 export default function App() {
-  const { rootTasks, countForFilter, addSubtask, filtering, reorder, tasks, error, writable, add, edit, changeStatus, toggle, remove, filter, setFilter, addingStatus, setAddingStatus, query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions } = useTaskBoard();
+  const [drag, setDrag] = useState<TaskDragState | null>(null);
+  const { rootTasks, countForFilter, addSubtask, filtering, reorder, move, tasks, error, writable, add, edit, changeStatus, toggle, remove, filter, setFilter, addingStatus, setAddingStatus, query, setQuery, visibleTasks, assigneeOptions, tagOptions, clearConditions } = useTaskBoard();
   const completedCount = rootTasks.filter(task => task.status === 'completed').length;
   const progress = rootTasks.length ? Math.round(completedCount / rootTasks.length * 100) : 0;
 
@@ -48,13 +51,13 @@ export default function App() {
         {error && <p className="error-message" role="alert">{error}</p>}
         <TaskFilters query={query} onChange={setQuery} assignees={assigneeOptions} tags={tagOptions} onClear={clearConditions} />
         <p className="search-result" role="status">親タスク{visibleTasks.length}件を表示 / 全{rootTasks.length}件</p>
-        <p id="reorder-help" className="reorder-help">{filtering ? '絞り込み中は並べ替えできません。条件をクリアしてください。' : '⠿を上下にドラッグ、またはフォーカスして↑↓キーで同じ列の順序を変更できます。Escapeでドラッグを中止します。'}</p>
+        <p id="reorder-help" className="reorder-help">{filtering ? '絞り込み中は並べ替えできません。条件をクリアしてください。' : '⠿をドラッグして順序やステータスを変更できます。空の列にも移動できます。↑↓キーでは同じ列の順序を変更できます。ドラッグ中は画面の上下端で自動スクロールします。Escapeでドラッグを中止します。'}</p>
         <div className="task-board">
           {TASK_STATUSES.map(status => (
             <TaskColumn key={status} status={status} tasks={visibleTasks.filter(task => task.status === status)} filtering={filtering} allTasks={tasks} query={query} filter={filter} onAddSubtask={addSubtask}
               disabled={!writable} adding={addingStatus === status}
               onStartAdding={() => startAdding(status)} onCancelAdding={() => setAddingStatus(null)}
-              onReorder={reorder} onAdd={add} onEdit={edit} onStatusChange={changeStatus} onToggle={toggle} onDelete={remove} />
+              drag={drag} setDrag={setDrag} onMove={move} onReorder={reorder} onAdd={add} onEdit={edit} onStatusChange={changeStatus} onToggle={toggle} onDelete={remove} />
           ))}
         </div>
       </main>

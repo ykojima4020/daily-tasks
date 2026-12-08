@@ -152,6 +152,7 @@ textarea:focus-visible { outline: 2px solid #4b4b48; outline-offset: 4px; }
 .drag-handle:disabled { cursor: not-allowed; opacity: .4; }
 .drag-handle:hover:enabled { background: #f1f0ed; }
 .task-item.is-dragging { opacity: .6; }
+.board-column.is-drop-target { outline: 2px solid #2563eb; outline-offset: -2px; }
 .task-item.drop-before::before, .task-item.drop-after::after { content: ''; position: absolute; left: 0; right: 0; height: 4px; background: #2563eb; border-radius: 2px; }
 .task-item.drop-before::before { top: -8px; }
 .task-item.drop-after::after { bottom: -8px; }
